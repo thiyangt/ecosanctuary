@@ -143,6 +143,11 @@
 #'   `output` next to the index.
 #' @param render If `FALSE`, create and validate sources without running
 #'   Quarto, Pandoc, or LaTeX.
+#' @param cover_page Optional path to a PDF cover page. When supplied,
+#'   the file is copied to the output directory as `cover.pdf` and
+#'   included as the first page of the student and teacher PDFs.
+#' @param question_per_page Logical. If `TRUE`, start each question
+#'   on a new page in the PDF documents. Defaults to `FALSE`.
 #'
 #' @return Invisibly, the selected rows of the question index.
 #' @export
@@ -163,7 +168,9 @@ build_quiz <- function(index_file, title = "Question Bank Quiz", ids = NULL,
                        difficulties = NULL, category = "Question bank",
                        replicates = 1, generated_dir = NULL,
                        output_dir = NULL, render = TRUE, shuffle = FALSE,
-                       toc = TRUE) {
+                       toc = TRUE, 
+                       cover_page = NULL,
+                       question_per_page = FALSE) {
   .check_scalar_string(index_file, "index_file")
   .check_scalar_string(title, "title")
   .check_scalar_string(category, "category")
@@ -173,6 +180,18 @@ build_quiz <- function(index_file, title = "Question Bank Quiz", ids = NULL,
       !is.numeric(replicates) || replicates < 1 ||
       replicates != as.integer(replicates)) {
     .quiz_abort("`replicates` must be one positive integer.")
+  }
+  .check_flag(question_per_page, "question_per_page")
+  if (!is.null(cover_page)) {
+    .check_scalar_string(cover_page, "cover_page")
+    
+    if (!file.exists(cover_page)) {
+      .quiz_abort("Cover page file does not exist: ", cover_page)
+    }
+    
+    if (tolower(tools::file_ext(cover_page)) != "pdf") {
+      .quiz_abort("`cover_page` must be a PDF file.")
+    }
   }
 
   index_file <- normalizePath(index_file, winslash = "/", mustWork = TRUE)
@@ -207,6 +226,7 @@ build_quiz <- function(index_file, title = "Question Bank Quiz", ids = NULL,
     Map(
       function(x, number, id) {
         c(
+          if (question_per_page) "\\newpage",
           sprintf("<!-- question-id: %s -->", id),
           "",
           .quiz_number_question(x, number)
@@ -289,7 +309,57 @@ build_quiz <- function(index_file, title = "Question Bank Quiz", ids = NULL,
     file.path(output_dir, "selected-questions.csv"),
     row.names = FALSE
   )
-
+  if (!is.null(cover_page)) {
+    
+    cover_output <- file.path(output_dir, "cover.pdf")
+    
+    cover_source <- normalizePath(
+      cover_page,
+      winslash = "/",
+      mustWork = TRUE
+    )
+    
+    if (cover_source != normalizePath(
+      output_dir,
+      winslash = "/",
+      mustWork = TRUE
+    )) {
+      if (cover_source != normalizePath(
+        cover_output,
+        winslash = "/",
+        mustWork = FALSE
+      )) {
+        file.copy(cover_source, cover_output, overwrite = TRUE)
+      }
+    }
+    
+    if (!requireNamespace("qpdf", quietly = TRUE)) {
+      .quiz_abort(
+        "Install the qpdf package to combine the cover page with quiz PDFs."
+      )
+    }
+    
+    for (role in c("student", "teacher")) {
+      
+      pdf_file <- file.path(
+        output_dir,
+        paste0("quiz-", role, ".pdf")
+      )
+      
+      if (file.exists(pdf_file)) {
+        
+        temp_pdf <- tempfile(fileext = ".pdf")
+        
+        qpdf::pdf_combine(
+          input = c(cover_output, pdf_file),
+          output = temp_pdf
+        )
+        
+        file.copy(temp_pdf, pdf_file, overwrite = TRUE)
+        unlink(temp_pdf)
+      }
+    }
+  }
   if (isTRUE(render)) {
     needed <- c("rmarkdown", "moodlequiz", "quarto")
     missing <- needed[!vapply(needed, requireNamespace, logical(1), quietly = TRUE)]
