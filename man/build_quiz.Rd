@@ -20,7 +20,8 @@ build_quiz(
   render = TRUE,
   shuffle = FALSE,
   toc = TRUE,
-  cover_page = NULL,
+  cover_page = c("None", "PDF"),
+  cover_file = NULL,
   question_per_page = FALSE
 )
 
@@ -39,7 +40,8 @@ build_question_bank(
   render = TRUE,
   shuffle = FALSE,
   toc = TRUE,
-  cover_page = NULL,
+  cover_page = c("None", "PDF"),
+  cover_file = NULL,
   question_per_page = FALSE
 )
 }
@@ -78,9 +80,9 @@ neither is supplied.}
 \item{toc}{Whether generated student and teacher HTML/PDF documents should
 include a table of contents.}
 
-\item{cover_page}{Optional path to a PDF cover page. When supplied,
-the file is copied to the output directory as \code{cover.pdf} and
-included as the first page of the student and teacher PDFs.}
+\item{cover_page}{None no cover page will be added. When PDF, pre-created page will be added.}
+
+\item{cover_file}{File path to the PDF file}
 
 \item{question_per_page}{Logical. If \code{TRUE}, start each question
 on a new page in the PDF documents. Defaults to \code{FALSE}.}
